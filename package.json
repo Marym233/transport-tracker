@@ -1,0 +1,14 @@
+{
+  "name": "transport-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Live Irish train times that say when not to trust them",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "check-warnings": "node scripts/check-warnings.js",
+    "collect": "node scripts/collect-day.js"
+  }
+}
