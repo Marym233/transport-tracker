@@ -9,6 +9,7 @@
     "start": "node server.js",
     "test": "node --test",
     "check-warnings": "node scripts/check-warnings.js",
+    "tf": "node scripts/tf.js",
     "collect": "node scripts/collect-day.js"
   }
 }

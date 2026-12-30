@@ -38,3 +38,33 @@ Try each one out loud first, without looking at the code.
 - **Chosen:** if one train's tracking fails to load, that train becomes "Timetable only" and the rest stay.
 - **Likely question:** what does the user see if the whole feed is down?
 - **In my own words:**
+
+## 7. Save only what changed
+- **Problem:** saving every train every minute stores mostly repeats.
+- **Chosen:** remember each train's last news while the Lambda stays warm. In a trial, 53 rows were saved at first and 12 a minute later.
+- **Trade-off:** a cold start forgets, so a few rows repeat. Nothing is lost.
+- **Likely question:** why is it safe to rely on Lambda's memory here, but not for the history itself?
+- **In my own words:**
+
+## 8. The same minute can safely run twice
+- **Problem:** AWS may occasionally run a schedule more than once.
+- **Chosen:** use the planned time in the key, not the clock, so a repeat uses the same key instead of adding a copy.
+- **Likely question:** what does "idempotent" mean?
+- **In my own words:**
+
+## 9. A small fixed database size instead of pay-per-request
+- **Problem:** with pay-per-request, a bug that writes in a loop costs more and more.
+- **Chosen:** 5 reads and 5 writes a second. Unused capacity covers the short burst each minute.
+- **Trade-off:** a much busier app would be slowed down until the size is raised.
+- **In my own words:**
+
+## 10. Each part gets only the access it needs
+- **Chosen:** the Lambda can write to one table and its own log. It can't read or delete. The schedule can only start that Lambda.
+- **Likely question:** if someone broke into the Lambda, what could they do?
+- **In my own words:**
+
+## 11. Terraform instead of clicking in the console
+- **Chosen:** the whole setup is code, so it can be reviewed, repeated and removed.
+- **Trade-off:** the state file is only on one laptop. A team would keep it in S3 with locking.
+- **Likely question:** how does this compare with CloudFormation?
+- **In my own words:**
