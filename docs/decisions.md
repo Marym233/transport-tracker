@@ -68,3 +68,26 @@ Try each one out loud first, without looking at the code.
 - **Trade-off:** the state file is only on one laptop. A team would keep it in S3 with locking.
 - **Likely question:** how does this compare with CloudFormation?
 - **In my own words:**
+
+## 12. Convert the timetable once, instead of searching it each time
+- **Chosen:** a script splits 14 days of the national timetable into 512 small files, so a stop's times need only a few of them.
+- **Trade-off:** it must be made again before the 14 days run out.
+- **Likely question:** why not put the timetable in DynamoDB?
+- **In my own words:**
+
+## 13. Work out where a tram is from when it disappears
+- **Chosen:** a tram leaves a stop's list once it has passed. So the app follows it back up the line until it's no longer listed.
+- **Trade-off:** it's a good clue, not a measurement. If the app can't tell, it says "Not confirmed".
+- **Likely question:** what would make this give a wrong answer?
+- **In my own words:**
+
+## 14. Silence from an old feed proves nothing
+- **Chosen:** a bus is only "May not be coming" if the live feed is fresh and is tracking that company's other buses.
+- **Likely question:** what happens to the labels if the NTA's service goes down?
+- **In my own words:**
+
+## 15. A predicted time is not proof of a bus
+- **Problem:** the first version called a bus "On its way" when the company only sent a prediction. The real feed showed predictions for buses that weren't sending any position.
+- **Chosen:** only a position less than 5 minutes old counts.
+- **Likely question:** why didn't the tests with made-up data catch this?
+- **In my own words:**

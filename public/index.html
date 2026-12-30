@@ -2,8 +2,11 @@
 <html lang="en-IE">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Transport Tracker</title>
+  <meta name="theme-color" content="#0f5c4a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -11,18 +14,20 @@
 <body>
   <main>
     <header>
-      <h1 id="title">Train times</h1>
-      <p id="status" role="status">Loading stations…</p>
+      <div class="heading">
+        <h1 id="title">Buses</h1>
+        <button id="favourite" type="button" aria-pressed="false" aria-label="Favourite station" disabled hidden>☆</button>
+      </div>
+      <p id="status"></p>
+      <button id="install" type="button" hidden>Install on this device</button>
     </header>
+
+    <section id="trains-page" hidden>
+    <nav id="favourites" aria-label="Favourite stations"></nav>
 
     <form id="controls">
       <label for="station">Station</label>
       <select id="station" disabled></select>
-      <label class="switch"><input type="checkbox" id="replay"> <span id="replay-label">Replay a past day</span></label>
-      <div id="replay-time" hidden>
-        <label for="time">Time that day</label>
-        <input type="time" id="time" value="06:45" required>
-      </div>
     </form>
 
     <p id="error" role="alert" hidden></p>
@@ -32,14 +37,34 @@
     <details class="key">
       <summary>What the labels mean</summary>
       <dl>
-        <dt><span class="badge live">Live</span></dt><dd>The train has been recorded on its way.</dd>
-        <dt><span class="badge timetable">Timetable only</span></dt><dd>Just the planned time. Nobody has confirmed it.</dd>
-        <dt><span class="badge ghost">Possible ghost</span></dt><dd>It should have been recorded by now and hasn’t been. It may not be coming.</dd>
+        <dt><span class="badge live">On its way</span></dt><dd>The train has been recorded on its way.</dd>
+        <dt><span class="badge timetable">Not confirmed</span></dt><dd>Just the planned time. Nobody has confirmed it.</dd>
+        <dt><span class="badge ghost">May not be coming</span></dt><dd>It should have been recorded by now and hasn’t been. It may not be coming.</dd>
         <dt><span class="badge lost">Signal lost</span></dt><dd>It was recorded earlier, then went quiet.</dd>
         <dt><span class="badge cancelled">Cancelled</span></dt><dd>Irish Rail has marked this stop as cancelled.</dd>
       </dl>
     </details>
-    <footer>Data from Irish Rail’s public feed. This app isn’t made by Irish Rail.</footer>
+    <details class="key">
+      <summary>Replay a past day</summary>
+      <p>See how the labels worked on a real day. Try Dublin Pearse at 06:45.</p>
+      <label class="switch"><input type="checkbox" id="replay"> <span id="replay-label">Replay</span></label>
+      <div id="replay-time" hidden>
+        <label for="time">Time that day</label>
+        <input type="time" id="time" value="06:45" required>
+      </div>
+    </details>
+    </section>
+
+    <section id="bus-page"></section>
+    <section id="luas-page" hidden></section>
+    <section id="journey-page" hidden></section>
+    <footer>Data from Irish Rail, Luas, and the National Transport Authority. This app isn’t made by them.</footer>
   </main>
+  <nav id="tabs" aria-label="Services">
+    <button type="button" data-tab="bus" aria-current="page">Bus</button>
+    <button type="button" data-tab="luas">Luas</button>
+    <button type="button" data-tab="trains">Trains</button>
+    <button type="button" data-tab="journey">Journey</button>
+  </nav>
 </body>
 </html>

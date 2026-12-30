@@ -130,10 +130,13 @@ export function createApi({ feed, stations, tracked, replay, now = irishNow, clo
     return null;
   }
 
+  // Seconds that an answer may be shared between people.
+  const shareFor = (path, query) => (path === '/api/board' && !query.replay ? 15 : path === '/api/history' ? 600 : 3600);
+
   return async function handle(path, query = {}) {
     try {
       const body = await answer(path, query);
-      return body ? { status: 200, body } : { status: 404, body: { error: 'Not found.' } };
+      return body ? { status: 200, body, maxAge: shareFor(path, query) } : { status: 404, body: { error: 'Not found.' } };
     } catch (error) {
       if (error instanceof BadRequest) return { status: 400, body: { error: error.message } };
       console.error(error);

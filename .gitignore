@@ -9,3 +9,7 @@ node_modules/
 *.tfvars
 *.tfplan
 infra/build/
+
+# Made by: npm run timetable
+data/timetable/
+data/timetable-next/

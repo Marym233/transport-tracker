@@ -1,29 +1,22 @@
+import { $, LABELS, agoText, ask, load, make, save } from './common.js';
+import { closeScreen, openScreen } from './stops.js';
+
 const REFRESH_MS = 30000;
-const LABELS = { live: 'Live', timetable: 'Timetable only', ghost: 'Possible ghost', lost: 'Signal lost', cancelled: 'Cancelled' };
-const $ = (id) => document.getElementById(id);
 const open = new Map(); // train -> its loaded history, so a refresh keeps it open
 let turn = 0;           // so a slow old answer can't replace a newer one
 let updatedAt = null;
 let live = false;
-
-// Text always goes in as text, never as HTML, so nothing in the feed can run.
-function make(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
-async function ask(path, query = {}) {
-  let response;
-  try { response = await fetch(`${path}?${new URLSearchParams(query)}`); } catch { throw new Error('Can’t reach the app’s server. Is it still running?'); }
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error);
-  return body;
-}
+let tab = 'trains';
+let names = new Map(); // station code -> name
 
 const remember = (code) => { try { localStorage.setItem('station', code); } catch { /* private window */ } };
 const remembered = () => { try { return localStorage.getItem('station'); } catch { return null; } };
+const favourites = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('favourites'));
+    return Array.isArray(saved) ? saved.filter((code) => names.has(code)) : [];
+  } catch { return []; }
+};
 const lateText = (late) => late > 0 ? `${late} min late` : late < 0 ? `${-late} min early` : 'On time';
 const dayText = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -84,7 +77,7 @@ function trainCard(train, station) {
 function showAge() {
   if (!live || updatedAt === null) return;
   const seconds = Math.round((Date.now() - updatedAt) / 1000);
-  $('status').textContent = seconds < 90 ? `Updated ${seconds} seconds ago` : `Updated ${Math.floor(seconds / 60)} min ago – these times are old`;
+  $('status').textContent = `Updated ${agoText(seconds)}${seconds < 90 ? '' : ' – these times are old'}`;
 }
 
 async function refresh() {
@@ -119,7 +112,76 @@ async function refresh() {
   }
 }
 
+function showFavourites() {
+  const station = $('station').value;
+  const saved = favourites();
+  const isSaved = saved.includes(station);
+  $('favourite').textContent = isSaved ? '★' : '☆';
+  $('favourite').setAttribute('aria-pressed', String(isSaved));
+  $('favourites').replaceChildren(...saved.map((code) => {
+    const button = make('button', '', names.get(code));
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(code === station));
+    button.addEventListener('click', () => choose(code));
+    return button;
+  }));
+  if (!saved.length) $('favourites').append(make('p', '', 'Tap ☆ to keep a station here.'));
+}
+
+function toggleFavourite() {
+  const station = $('station').value;
+  const saved = favourites();
+  const next = saved.includes(station) ? saved.filter((code) => code !== station) : [...saved, station];
+  try { localStorage.setItem('favourites', JSON.stringify(next)); } catch { /* private window */ }
+  showFavourites();
+}
+
+function choose(code) {
+  $('station').value = code;
+  remember(code);
+  change();
+}
+
+const TITLES = { bus: 'Buses', luas: 'Luas', journey: 'Plan a journey', trains: 'Train times' };
+let refreshScreen = null; // refreshes the Bus, Luas or Journey screen
+
+function openTab(name, stop) {
+  tab = name;
+  save('tab', name);
+  for (const button of document.querySelectorAll('#tabs button')) {
+    if (button.dataset.tab === name) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  for (const page of Object.keys(TITLES)) $(`${page}-page`).hidden = page !== name;
+  $('favourite').hidden = name !== 'trains';
+  turn += 1; // ignore any train answer still on its way
+  live = false;
+  updatedAt = null;
+  $('title').textContent = TITLES[name];
+  document.title = TITLES[name];
+  $('status').textContent = '';
+  if (name === 'trains') {
+    closeScreen();
+    refreshScreen = null;
+    if (names.size) change();
+    return;
+  }
+  refreshScreen = openScreen(name, stop);
+  refreshNow();
+}
+
+async function refreshNow() {
+  if (tab === 'trains') { if (names.size && !$('replay').checked) refresh(); return; }
+  const mine = tab;
+  const age = await refreshScreen();
+  if (tab !== mine || age === null) return;
+  live = true;
+  updatedAt = Date.now() - age * 1000;
+  showAge();
+}
+
 function change() {
+  showFavourites();
   // Never leave one station's trains under another station's name.
   $('trains').replaceChildren();
   $('empty').hidden = true;
@@ -134,25 +196,43 @@ function change() {
 async function start() {
   try {
     const { stations, replayDate } = await ask('/api/stations');
+    names = new Map(stations.map(({ code, name }) => [code, name]));
     $('station').replaceChildren(...stations.map(({ code, name }) => new Option(name, code)));
     const saved = remembered();
     $('station').value = stations.some(({ code }) => code === saved) ? saved : 'CNLLY';
     $('station').disabled = false;
+    $('favourite').disabled = false;
     if (replayDate) $('replay-label').textContent = `Replay ${dayText(replayDate)}`;
     else $('replay').closest('label').hidden = true;
   } catch (error) {
-    $('status').textContent = '';
+    if (tab === 'trains') $('status').textContent = '';
     $('error').textContent = error.message;
     $('error').hidden = false;
     return;
   }
   $('controls').addEventListener('submit', (event) => event.preventDefault());
-  $('station').addEventListener('change', () => { remember($('station').value); change(); });
+  $('station').addEventListener('change', () => choose($('station').value));
+  $('favourite').addEventListener('click', toggleFavourite);
   $('replay').addEventListener('change', () => { $('replay-time').hidden = !$('replay').checked; change(); });
   $('time').addEventListener('change', change);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('replay').checked) refresh(); });
-  setInterval(() => { if (!document.hidden && !$('replay').checked) refresh(); }, REFRESH_MS);
-  setInterval(showAge, 1000);
-  change();
+  if (tab === 'trains') change();
 }
+
+for (const button of document.querySelectorAll('#tabs button')) button.addEventListener('click', () => openTab(button.dataset.tab));
+
+// If the app was opened offline, start properly once the internet is back.
+addEventListener('online', () => { if (!names.size) location.reload(); else refreshNow(); });
+addEventListener('refresh-now', refreshNow);
+addEventListener('open-stop', ({ detail }) => { openTab(detail.mode, detail.stop); scrollTo(0, 0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNow(); });
+setInterval(() => { if (!document.hidden) refreshNow(); }, REFRESH_MS);
+setInterval(showAge, 1000);
+
+// Android offers this when the app can be installed.
+let installer = null;
+addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installer = event; $('install').hidden = false; });
+$('install').addEventListener('click', () => { $('install').hidden = true; installer?.prompt(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* still works, just not offline */ });
+const lastTab = load('tab', 'bus');
+openTab(Object.hasOwn(TITLES, lastTab) ? lastTab : 'bus');
 start();
